@@ -142,7 +142,7 @@ def main():
     bundle(paste,'OinkPaste',localid+'.paste','Oink Paste',OinkAppGroup=group)
     native=work/'native';native.mkdir(exist_ok=True)
     generated=native/'ReleaseIdentity.swift'
-    generated.write_text('enum ReleaseIdentity {\n'+ '\n'.join('static let '+k+' = '+json.dumps(v) for k,v in dict(appGroupKey='OinkAppGroup',domain='oink-local-files',displayName='Oink 本机构建版',subsystem=localid+'.fileprovider').items())+'\n}\n')
+    generated.write_text('enum ReleaseIdentity {\n'+ '\n'.join('static let '+k+' = '+json.dumps(v,ensure_ascii=False) for k,v in dict(appGroupKey='OinkAppGroup',domain='oink-local-files',displayName='Oink 本机构建版',subsystem=localid+'.fileprovider').items())+'\n}\n')
     swift=['xcrun','swiftc','-swift-version','5','-O','-target','arm64-apple-macos14.2','-parse-as-library','-D','OINK_RELEASE']
     run('xcrun','clang','-O2','-std=c11','-target','arm64-apple-macos14.2','-c',source/'apps/file-provider/CrashCapture.c','-o',native/'crash.o')
     module.compile_finder_extension(swift,finder/'Contents/MacOS/OinkFinderSync')
