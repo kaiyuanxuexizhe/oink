@@ -160,7 +160,10 @@ def main():
     shutil.copytree(native/'audio/OinkMicrophone.driver',plugin)
     shutil.copy2(source/'apps/audio-plugin/install.sh',audio/'install.sh')
     copy_notices(resources)
-    record.update(version=version,build=build,limitations=['File Provider and Finder shared App Groups lack an Apple team entitlement; not supported in this local edition.','Virtual microphone installation requires official Team 893V37X2CW and is not supported.','In-app authenticated DMG updates require the official team; upgrade manually.'])
+    from report_manifest import write_manifest
+    write_manifest(resources/'report-manifest.json', tree, version, build, [('agent',mac/b['backend']),('agent',mac/b['agent']),('ui_rust',helper/'Contents/MacOS'/b['ui']),('file_provider',ext/'Contents/MacOS'/b['file_provider_extension'])])
+    shutil.copy2(resources/'report-manifest.json',helper/'Contents/Resources/report-manifest.json')
+    record.update(source_commit=commit,version=version,build=build,limitations=['File Provider and Finder shared App Groups lack an Apple team entitlement; not supported in this local edition.','Virtual microphone installation requires official Team 893V37X2CW and is not supported.','In-app authenticated DMG updates require the official team; upgrade manually.'])
     (resources/'oink-build.json').write_text(json.dumps(record,ensure_ascii=False,indent=2)+'\n')
     (resources/'本机构建版.txt').write_text('本机构建版：临时签名、未公证。自动更新已关闭；通过源码重新打包升级。Finder/File Provider 与虚拟麦克风安装不支持。\n')
     from macos_imports import verify_imports
