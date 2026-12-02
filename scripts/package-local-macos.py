@@ -28,6 +28,7 @@ def plist(path, info):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--sequence', type=int, default=1, help='Local build sequence (upstream range 1..999)')
     p.add_argument('--output-root', type=Path, default=ROOT.parent / 'artifacts')
     p.add_argument('--reuse-binaries', type=Path, help='Resume this script\'s existing build directory after packaging failure')
     a = p.parse_args()
@@ -81,7 +82,7 @@ def main():
     if not versions['rust'].startswith('rustc 1.99.0 ') or versions['node'] != 'v24.14.1' or versions['npm'] != '11.11.0':
         p.error('Use upstream-pinned Rust 1.99.0, Node 24.14.1, npm 11.11.0')
     from versioning import package_build
-    build = package_build(1, True)
+    build = package_build(a.sequence, True)
     record = {'edition':'本机构建版', 'commit':commit, 'upstream_commit': output('git','rev-parse','upstream/main'), 'branch':output('git','branch','--show-current'), 'source_tree_sha256':tree, 'dependencies': versions, 'signing':'ad-hoc', 'notarized':False, 'automatic_updates':False}
     (work / 'local-build.json').write_text(json.dumps(record, ensure_ascii=False, indent=2)+'\n')
     binary = Path(env['CARGO_TARGET_DIR']) / 'aarch64-apple-darwin/release'
