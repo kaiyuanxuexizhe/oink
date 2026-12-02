@@ -72,8 +72,11 @@ def main():
         env['PATH'] = str(tools / 'cargo/bin') + os.pathsep + env['PATH']
     env['CARGO_TARGET_DIR'] = str(outroot.parent / 'cache/target')
     env['npm_config_cache'] = str(outroot.parent / 'cache/npm')
+    about = subprocess.run(['cargo', 'about', '--version'], env=env, capture_output=True, text=True)
+    if about.returncode or not about.stdout.strip().endswith('0.9.2'):
+        run('cargo', 'install', 'cargo-about', '--version', '0.9.2', '--locked', '--features', 'cli', env=env)
     versions = {}
-    for name, command in {'rust':['rustc','--version'], 'node':['node','--version'], 'npm':['npm','--version'], 'cmake':['cmake','--version'], 'xcode':['xcodebuild','-version'], 'swift':['xcrun','swiftc','--version']}.items():
+    for name, command in {'cargo_about':['cargo','about','--version'], 'rust':['rustc','--version'], 'node':['node','--version'], 'npm':['npm','--version'], 'cmake':['cmake','--version'], 'xcode':['xcodebuild','-version'], 'swift':['xcrun','swiftc','--version']}.items():
         versions[name] = subprocess.check_output(command, env=env, text=True).strip()
     if not versions['rust'].startswith('rustc 1.99.0 ') or versions['node'] != 'v24.14.1' or versions['npm'] != '11.11.0':
         p.error('Use upstream-pinned Rust 1.99.0, Node 24.14.1, npm 11.11.0')
