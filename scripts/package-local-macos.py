@@ -39,14 +39,15 @@ def main():
     if output('git', 'status', '--porcelain', '--untracked-files=normal'):
         p.error('Commit your source changes first; this builds exactly HEAD')
     commit = output('git', 'rev-parse', 'HEAD')
+    packaging_commit = commit
     outroot = a.output_root.resolve()
     if outroot.is_relative_to(ROOT):
         p.error('Outputs and caches must be outside the Git repository')
     outroot.mkdir(parents=True, exist_ok=True)
     if a.reuse_binaries:
         work = a.reuse_binaries.resolve()
-        if json.loads((work / 'local-build.json').read_text())['commit'] != commit:
-            p.error('Resume directory belongs to a different source commit')
+        previous = json.loads((work / 'local-build.json').read_text())
+        commit = previous['commit']
     else:
         work = outroot / (time.strftime('%Y%m%d-%H%M%S') + '-' + commit[:8])
         work.mkdir()
@@ -60,6 +61,8 @@ def main():
     from provenance import source_inventory, source_tree_sha256
     inventory = source_inventory(source)
     tree = source_tree_sha256(source, inventory)
+    if a.reuse_binaries and source_tree_sha256(ROOT, source_inventory(ROOT)) != tree:
+        p.error('Resume requires identical product sources; rebuild after product changes')
     snapshot = work / 'source-inventory.json'
     snapshot.write_text(json.dumps({'schema': 1, 'files': inventory}))
     identity = json.loads((source / 'packaging/identity.json').read_text())
@@ -73,6 +76,12 @@ def main():
         env['PATH'] = str(tools / 'cargo/bin') + os.pathsep + env['PATH']
     env['CARGO_TARGET_DIR'] = str(outroot.parent / 'cache/target')
     env['npm_config_cache'] = str(outroot.parent / 'cache/npm')
+    # Upstream shell helpers call python3: keep them on this interpreter, not macOS Python 3.9.
+    toolbin = work / 'tool-bin'
+    toolbin.mkdir(exist_ok=True)
+    if not (toolbin / 'python3').exists():
+        (toolbin / 'python3').symlink_to(sys.executable)
+    env['PATH'] = str(toolbin) + os.pathsep + env['PATH']
     about = subprocess.run(['cargo', 'about', '--version'], env=env, capture_output=True, text=True)
     if about.returncode or not about.stdout.strip().endswith('0.9.2'):
         run('cargo', 'install', 'cargo-about', '--version', '0.9.2', '--locked', '--features', 'cli', env=env)
@@ -83,7 +92,7 @@ def main():
         p.error('Use upstream-pinned Rust 1.99.0, Node 24.14.1, npm 11.11.0')
     from versioning import package_build
     build = package_build(a.sequence, True)
-    record = {'edition':'本机构建版', 'commit':commit, 'upstream_commit': output('git','rev-parse','upstream/main'), 'branch':output('git','branch','--show-current'), 'source_tree_sha256':tree, 'dependencies': versions, 'signing':'ad-hoc', 'notarized':False, 'automatic_updates':False}
+    record = {'edition':'本机构建版', 'commit':commit, 'packaging_commit':packaging_commit, 'upstream_commit': output('git','rev-parse','upstream/main'), 'branch':output('git','branch','--show-current'), 'source_tree_sha256':tree, 'dependencies': versions, 'signing':'ad-hoc', 'notarized':False, 'automatic_updates':False}
     (work / 'local-build.json').write_text(json.dumps(record, ensure_ascii=False, indent=2)+'\n')
     binary = Path(env['CARGO_TARGET_DIR']) / 'aarch64-apple-darwin/release'
     if not a.reuse_binaries:
